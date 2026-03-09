@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AUTONOTE - note記事自動生成CLIツール</title>
+  <meta name="description" content="ポートフォリオ管理からnote記事の下書き作成まで、すべてターミナルから自動化するCLIツールキット">
+  <meta property="og:title" content="AUTONOTE">
+  <meta property="og:description" content="note記事自動生成CLIツール">
+  <meta property="og:image" content="https://paul13131313.github.io/autonote/ogp.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#00ff88">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --border: #1e1e2e;
+      --green: #00ff88;
+      --green-dim: #00cc6a;
+      --cyan: #00d4ff;
+      --purple: #a855f7;
+      --text: #e0e0e0;
+      --text-dim: #888;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Hero */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      position: relative;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 30% 20%, rgba(0, 255, 136, 0.06) 0%, transparent 60%),
+        radial-gradient(ellipse at 70% 80%, rgba(0, 212, 255, 0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.4rem 1rem;
+      border: 1px solid var(--green);
+      border-radius: 100px;
+      font-size: 0.75rem;
+      color: var(--green);
+      letter-spacing: 0.1em;
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+    }
+
+    .hero h1 {
+      font-size: clamp(3rem, 10vw, 7rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero h1 .green { color: var(--green); }
+    .hero h1 .cyan { color: var(--cyan); }
+
+    .hero p {
+      font-size: 1.2rem;
+      color: var(--text-dim);
+      max-width: 600px;
+      line-height: 1.8;
+    }
+
+    .scroll-hint {
+      position: absolute;
+      bottom: 2rem;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      animation: bounce 2s infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(8px); }
+    }
+
+    /* Terminal */
+    .terminal-section {
+      padding: 4rem 2rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .terminal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 720px;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #1a1a24;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .terminal-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .terminal-dot.red { background: #ff5f57; }
+    .terminal-dot.yellow { background: #febc2e; }
+    .terminal-dot.green { background: #28c840; }
+
+    .terminal-title {
+      flex: 1;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .terminal-body {
+      padding: 1.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      line-height: 1.8;
+    }
+
+    .terminal-body .prompt { color: var(--green); }
+    .terminal-body .cmd { color: #fff; }
+    .terminal-body .comment { color: var(--text-dim); }
+    .terminal-body .output { color: var(--cyan); }
+
+    /* Features */
+    .features {
+      padding: 4rem 2rem 6rem;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .features h2 {
+      text-align: center;
+      font-size: 1.8rem;
+      margin-bottom: 3rem;
+      color: var(--green);
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      transition: border-color 0.3s;
+    }
+
+    .feature-card:hover {
+      border-color: var(--green);
+    }
+
+    .feature-icon {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+    }
+
+    .feature-card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+      color: #fff;
+    }
+
+    .feature-card .script {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--green);
+      background: rgba(0, 255, 136, 0.08);
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 0.8rem;
+    }
+
+    .feature-card p {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    /* Flow */
+    .flow-section {
+      padding: 4rem 2rem 6rem;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .flow-section h2 {
+      text-align: center;
+      font-size: 1.8rem;
+      margin-bottom: 3rem;
+      color: var(--cyan);
+    }
+
+    .flow-step {
+      display: flex;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+      align-items: flex-start;
+    }
+
+    .flow-num {
+      min-width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, var(--green), var(--cyan));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: var(--bg);
+      font-size: 1.2rem;
+    }
+
+    .flow-content h3 {
+      font-size: 1rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .flow-content p {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .flow-arrow {
+      margin-left: 22px;
+      margin-bottom: 2rem;
+      color: var(--border);
+      font-size: 1.5rem;
+    }
+
+    /* Tech */
+    .tech-section {
+      padding: 4rem 2rem 6rem;
+      text-align: center;
+    }
+
+    .tech-section h2 {
+      font-size: 1.8rem;
+      margin-bottom: 2rem;
+      color: var(--purple);
+    }
+
+    .tech-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.8rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .tech-tag {
+      padding: 0.5rem 1.2rem;
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    /* Footer */
+    footer {
+      padding: 3rem 2rem;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.8rem;
+    }
+
+    footer a {
+      color: var(--green);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hero -->
+  <section class="hero">
+    <span class="badge mono">CLI Tool for note.com</span>
+    <h1><span class="green">AUTO</span><span class="cyan">NOTE</span></h1>
+    <p>ポートフォリオ管理からnote記事の下書き作成まで、<br>すべてターミナルから自動化するCLIツールキット</p>
+    <div class="scroll-hint">scroll</div>
+  </section>
+
+  <!-- Terminal Demo -->
+  <section class="terminal-section">
+    <div class="terminal">
+      <div class="terminal-bar">
+        <div class="terminal-dot red"></div>
+        <div class="terminal-dot yellow"></div>
+        <div class="terminal-dot green"></div>
+        <span class="terminal-title">autonote -- zsh</span>
+      </div>
+      <div class="terminal-body">
+        <div><span class="prompt">$</span> <span class="cmd">node autonote.js</span></div>
+        <br>
+        <div><span class="comment">--- autonote: STATUS.md -> note下書き ---</span></div>
+        <br>
+        <div><span class="output">68 件の作品を検出:</span></div>
+        <div>&nbsp;&nbsp;1. AI構文つく〜る</div>
+        <div>&nbsp;&nbsp;2. GHOST</div>
+        <div>&nbsp;&nbsp;3. DARK SCANNER</div>
+        <div>&nbsp;&nbsp;<span class="comment">...</span></div>
+        <br>
+        <div>この 68 件をnoteに投稿しますか？(y/n): <span class="cmd">y</span></div>
+        <br>
+        <div><span class="output">note編集画面を開きました</span></div>
+        <div>1. AI構文つく〜る (1/68)</div>
+        <div>2. GHOST (2/68)</div>
+        <div><span class="comment">...</span></div>
+        <div><span class="output">完了！下書きが保存されました</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features">
+    <h2>5つのスクリプト</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon">&#x1f4dd;</div>
+        <h3>note下書き自動作成</h3>
+        <span class="script">node autonote.js</span>
+        <p>STATUS.mdからポートフォリオ全作品を読み込み、Playwrightでnoteの下書きを自動生成。URL貼り付けでOGPも自動展開。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">&#x1f510;</div>
+        <h3>Cookie認証ログイン</h3>
+        <span class="script">npm run login</span>
+        <p>初回だけブラウザでnoteにログイン。Cookieを自動保存して以降はヘッドレスで操作可能。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">&#x1f5bc;</div>
+        <h3>OGP画像一括収集</h3>
+        <span class="script">npm run collect</span>
+        <p>~/dev/配下の全プロジェクトからpublic/ogp.pngを自動で探し出し、1フォルダに集約。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">&#x1f4f8;</div>
+        <h3>OGP画像自動生成</h3>
+        <span class="script">npm run generate-ogp</span>
+        <p>OGP画像がないプロジェクトに、Playwrightでスクリーンショットを撮影して自動生成。git pushまで一気通貫。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">&#x1f522;</div>
+        <h3>STATUS.md順ソート</h3>
+        <span class="script">npm run sort</span>
+        <p>収集したOGP画像をSTATUS.mdの掲載順に並び替え。GitHub PagesとVercel両方のURL形式に対応。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Flow -->
+  <section class="flow-section">
+    <h2>ワークフロー</h2>
+    <div class="flow-step">
+      <div class="flow-num">1</div>
+      <div class="flow-content">
+        <h3>STATUS.mdを管理</h3>
+        <p>ポートフォリオの全作品をMarkdownテーブルで一元管理</p>
+      </div>
+    </div>
+    <div class="flow-arrow">|</div>
+    <div class="flow-step">
+      <div class="flow-num">2</div>
+      <div class="flow-content">
+        <h3>OGP画像を準備</h3>
+        <p>npm run collect で既存画像を収集、generate-ogpで不足分を生成</p>
+      </div>
+    </div>
+    <div class="flow-arrow">|</div>
+    <div class="flow-step">
+      <div class="flow-num">3</div>
+      <div class="flow-content">
+        <h3>noteに自動投稿</h3>
+        <p>node autonote.js で全作品の下書きをワンコマンドで作成</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tech Stack -->
+  <section class="tech-section">
+    <h2>Tech Stack</h2>
+    <div class="tech-tags">
+      <span class="tech-tag">Node.js</span>
+      <span class="tech-tag">Playwright</span>
+      <span class="tech-tag">CommonJS</span>
+      <span class="tech-tag">Bash</span>
+      <span class="tech-tag">note.com</span>
+      <span class="tech-tag">GitHub Pages</span>
+    </div>
+  </section>
+
+  <footer>
+    <p>AUTONOTE &mdash; Built with <a href="https://claude.com/claude-code" target="_blank">Claude Code</a></p>
+  </footer>
+
+</body>
+</html>
